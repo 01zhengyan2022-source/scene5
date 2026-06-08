@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>相片輪播</title>
+
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght=300;400&display=swap');
+
+  :root {
+    --btn-bg: rgba(255,255,255,0.15);
+    --btn-hover: rgba(255,255,255,0.35);
+    --btn-border: rgba(255,255,255,0.4);
+    --transition: 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Noto Sans TC', sans-serif;
+    background: #000;
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  #slideshow {
+    position: relative;
+    width: 100%;
+    height: 100%;
+  }
+
+  .slide {
+    position: absolute;
+    inset: 0;
+    opacity: 0;
+    transition: opacity var(--transition);
+    pointer-events: none;
+  }
+
+  .slide.active {
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .slide img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  #dots {
+    position: fixed;
+    bottom: 2.9rem;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6px;
+    z-index: 10;
+  }
+
+  .dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: rgba(255,255,255,0.35);
+  }
+
+  .dot.active {
+    background: #fff;
+    transform: scale(1.4);
+  }
+
+  #controls {
+    position: fixed;
+    bottom: 1.6rem;
+    right: 1.6rem;
+    display: flex;
+    gap: 8px;
+    z-index: 10;
+  }
+
+  .btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 1px solid var(--btn-border);
+    background: var(--btn-bg);
+    color: #fff;
+    cursor: pointer;
+  }
+
+  .btn:hover { background: var(--btn-hover); }
+</style>
+</head>
+
+<body>
+
+<div id="slideshow"></div>
+<div id="dots"></div>
+
+<div id="controls">
+  <button class="btn" id="btn-next">▶</button>
+</div>
+
+<script>
+let photos = [];
+let current = 0;
+const fileExtension = 'jpg';
+
+const slideshow = document.getElementById('slideshow');
+const dotsEl = document.getElementById('dots');
+
+function autoLoadPhotos() {
+  let index = 1;
+
+  function tryLoadNext() {
+    let img = new Image();
+    let filename = `${index}.${fileExtension}`;
+    img.src = filename;
+
+    img.onload = function () {
+      photos.push({ src: filename, name: filename });
+      index++;
+      tryLoadNext();
+    };
+
+    img.onerror = function () {
+      renderSlides();
+    };
+  }
+
+  tryLoadNext();
+}
+
+function renderSlides() {
+  slideshow.innerHTML = '';
+  dotsEl.innerHTML = '';
+
+  if (photos.length === 0) return;
+
+  photos.forEach((p, i) => {
+    const s = document.createElement('div');
+    s.className = 'slide' + (i === current ? ' active' : '');
+
+    const img = document.createElement('img');
+    img.src = p.src;
+
+    s.appendChild(img);
+    slideshow.appendChild(s);
+
+    const dot = document.createElement('div');
+    dot.className = 'dot' + (i === current ? ' active' : '');
+    dot.onclick = () => goTo(i);
+    dotsEl.appendChild(dot);
+  });
+}
+
+function triggerNextScreen() {
+  // ✅ App Inventor 溝通橋樑
+  try {
+    if (window.AppInventor && window.AppInventor.setWebViewString) {
+      window.AppInventor.setWebViewString("NEXT_SCREEN");
+      return;
+    }
+
+    // 某些版本 WebViewer fallback
+    if (window.setWebViewString) {
+      window.setWebViewString("NEXT_SCREEN");
+      return;
+    }
+
+    console.log("NEXT_SCREEN");
+  } catch (e) {
+    console.log("AppInventor bridge not found", e);
+  }
+}
+
+function goTo(index) {
+  if (photos.length === 0) return;
+
+  const slides = document.querySelectorAll('.slide');
+  const dots = document.querySelectorAll('.dot');
+
+  slides[current]?.classList.remove('active');
+  dots[current]?.classList.remove('active');
+
+  const nextIndex = index;
+
+  // 🔥 核心邏輯：最後一張再按 → 切換 App Inventor screen
+  if (nextIndex >= photos.length) {
+    triggerNextScreen();
+    return;
+  }
+
+  current = nextIndex;
+
+  slides[current]?.classList.add('active');
+  dots[current]?.classList.add('active');
+}
+
+document.getElementById('btn-next').addEventListener('click', () => {
+  goTo(current + 1);
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'ArrowRight') {
+    goTo(current + 1);
+  }
+});
+
+autoLoadPhotos();
+</script>
+
+</body>
+</html>
